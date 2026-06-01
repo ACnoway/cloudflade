@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloudflare DNS 管理</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23F6821F'/%3E%3Ccircle cx='34' cy='58' r='14' fill='white'/%3E%3Ccircle cx='52' cy='48' r='19' fill='white'/%3E%3Ccircle cx='68' cy='58' r='14' fill='white'/%3E%3Crect x='34' y='58' width='34' height='14' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+:root {
+  --primary:#F6821F; --primary-dark:#d4700f; --primary-light:#fff3e8;
+  --surface:#fff; --surface-2:#f8f9fa; --surface-3:#f1f3f5;
+  --border:#e9ecef; --text-primary:#1a1a2e; --text-secondary:#6c757d; --text-muted:#adb5bd;
+  --success:#2ecc71; --danger:#e74c3c; --warning:#f39c12; --info:#3498db;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+  --shadow-md:0 4px 12px rgba(0,0,0,.1),0 2px 4px rgba(0,0,0,.06);
+  --shadow-lg:0 10px 30px rgba(0,0,0,.12),0 4px 8px rgba(0,0,0,.06);
+  --radius:12px; --radius-sm:8px; --tr:.2s cubic-bezier(.4,0,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background:#f0f2f5;color:var(--text-primary);min-height:100vh;font-size:14px;line-height:1.5;
+}
+
+/* ── Topbar ── */
+.topbar{
+  background:var(--surface);border-bottom:1px solid var(--border);
+  padding:0 24px;height:60px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:100;
+  box-shadow:var(--shadow-sm);
+}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;}
+.logo-icon{
+  width:32px;height:32px;background:var(--primary);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;
+}
+.breadcrumb{
+  display:flex;align-items:center;gap:6px;font-size:13px;
+  color:var(--text-secondary);margin-left:12px;
+}
+.bc-link{color:var(--primary);cursor:pointer;}
+.bc-link:hover{text-decoration:underline;}
+.bc-sep{color:var(--text-muted);}
+
+/* ── Buttons ── */
+.btn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 16px;
+  border-radius:var(--radius-sm);font-size:13px;font-weight:500;
+  cursor:pointer;border:none;transition:all var(--tr);white-space:nowrap;
+}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover:not(:disabled){background:var(--primary-dark);box-shadow:0 4px 12px rgba(246,130,31,.35);}
+.btn-secondary{background:var(--surface-3);color:var(--text-primary);}
+.btn-secondary:hover:not(:disabled){background:var(--border);}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-danger:hover:not(:disabled){background:#c0392b;}
+.btn-ghost{background:transparent;color:var(--text-secondary);}
+.btn-ghost:hover:not(:disabled){background:var(--surface-3);color:var(--text-primary);}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.btn-icon{padding:7px;border-radius:50%;}
+
+/* ── Layout ── */
+.main{max-width:1200px;margin:0 auto;padding:24px;}
+
+/* ── Auth ── */
+.auth-wrap{
+  min-height:calc(100vh - 60px);display:flex;
+  align-items:center;justify-content:center;padding:24px;
+}
+.auth-card{
+  background:var(--surface);border-radius:var(--radius);
+  box-shadow:var(--shadow-lg);padding:40px;width:100%;max-width:460px;
+}
+.auth-header{text-align:center;margin-bottom:28px;}
+.auth-header h2{font-size:22px;font-weight:700;margin-bottom:6px;}
+.auth-header p{color:var(--text-secondary);font-size:13px;}
+.auth-tabs{
+  display:flex;background:var(--surface-3);border-radius:var(--radius-sm);
+  padding:3px;margin-bottom:22px;
+}
+.auth-tab{
+  flex:1;text-align:center;padding:8px;border-radius:6px;cursor:pointer;
+  font-size:13px;font-weight:500;color:var(--text-secondary);transition:all var(--tr);
+}
+.auth-tab.active{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-sm);}
+
+/* ── Form ── */
+.form-group{margin-bottom:16px;}
+.form-label{
+  display:block;font-size:12px;font-weight:600;color:var(--text-secondary);
+  margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;
+}
+.form-control{
+  width:100%;padding:10px 12px;border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);font-size:14px;color:var(--text-primary);
+  background:var(--surface);transition:border-color var(--tr),box-shadow var(--tr);outline:none;
+}
+.form-control:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(246,130,31,.15);}
+.form-control::placeholder{color:var(--text-muted);}
+.form-control:disabled{background:var(--surface-3);cursor:not-allowed;color:var(--text-muted);}
+select.form-control{cursor:pointer;}
+textarea.form-control{resize:vertical;min-height:80px;font-family:inherit;}
+.form-hint{font-size:11px;color:var(--text-muted);margin-top:4px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+
+/* ── Toggle ── */
+.toggle-wrap{display:flex;align-items:center;gap:10px;padding:4px 0;}
+.toggle{position:relative;width:40px;height:22px;cursor:pointer;flex-shrink:0;}
+.toggle input{opacity:0;width:0;height:0;}
+.toggle-slider{
+  position:absolute;inset:0;background:var(--border);
+  border-radius:22px;transition:background var(--tr);
+}
+.toggle-slider::before{
+  content:'';position:absolute;width:16px;height:16px;left:3px;top:3px;
+  background:#fff;border-radius:50%;transition:transform var(--tr);
+  box-shadow:0 1px 3px rgba(0,0,0,.2);
+}
+.toggle input:checked+.toggle-slider{background:var(--primary);}
+.toggle input:checked+.toggle-slider::before{transform:translateX(18px);}
+.toggle-label{font-size:13px;color:var(--text-secondary);}
+
+/* ── Alert ── */
+.alert{
+  padding:10px 14px;border-radius:var(--radius-sm);font-size:13px;
+  margin-bottom:16px;display:flex;align-items:flex-start;gap:8px;
+}
+.alert-info{background:#e8f4fd;color:#1a6fa8;border:1px solid #bee3f8;}
+.alert-warning{background:#fff8e1;color:#856404;border:1px solid #ffeaa7;}
+.alert-danger{background:#fdecea;color:#c0392b;border:1px solid #f5c6cb;}
+
+/* ── Page Header ── */
+.page-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;flex-wrap:wrap;gap:12px;
+}
+.page-title{font-size:20px;font-weight:700;}
+.page-subtitle{font-size:13px;color:var(--text-secondary);margin-top:2px;}
+
+/* ── Search Bar ── */
+.search-bar{position:relative;}
+.search-bar input{padding-left:36px;}
+.search-icon{
+  position:absolute;left:10px;top:50%;transform:translateY(-50%);
+  color:var(--text-muted);font-size:13px;pointer-events:none;
+}
+
+/* ── Zones Grid ── */
+.zones-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;}
+.zone-card{
+  background:var(--surface);border-radius:var(--radius);border:1.5px solid var(--border);
+  padding:20px;cursor:pointer;transition:all var(--tr);display:flex;flex-direction:column;gap:10px;
+}
+.zone-card:hover{border-color:var(--primary);box-shadow:var(--shadow-md);transform:translateY(-2px);}
+.zone-name{font-size:15px;font-weight:600;word-break:break-all;}
+.zone-meta{font-size:12px;color:var(--text-muted);}
+.zone-footer{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+
+/* ── Badges ── */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;
+  border-radius:20px;font-size:11px;font-weight:600;
+  text-transform:uppercase;letter-spacing:.4px;
+}
+.badge-active{background:#e8f8f0;color:#1a7a45;}
+.badge-pending{background:#fff8e1;color:#856404;}
+.badge-paused{background:var(--surface-3);color:var(--text-secondary);}
+.badge-free{background:#e8f4fd;color:#1a6fa8;}
+.badge-pro{background:#f3e8ff;color:#6b21a8;}
+.badge-business{background:#fff3e8;color:#9a3412;}
+.badge-enterprise{background:#1a1a2e;color:#fff;}
+
+/* ── DNS Toolbar ── */
+.dns-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+.type-filter{display:flex;gap:6px;flex-wrap:wrap;}
+.type-chip{
+  padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;
+  border:1.5px solid var(--border);background:var(--surface);
+  color:var(--text-secondary);transition:all var(--tr);
+}
+.type-chip:hover{border-color:var(--primary);color:var(--primary);}
+.type-chip.active{background:var(--primary);border-color:var(--primary);color:#fff;}
+/* ── Table ── */
+.table-wrap{
+  background:var(--surface);border-radius:var(--radius);
+  border:1px solid var(--border);overflow:hidden;box-shadow:var(--shadow-sm);
+}
+.table-scroll{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+thead{background:var(--surface-2);}
+th{
+  padding:11px 14px;text-align:left;font-size:11px;font-weight:700;
+  color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px;
+  white-space:nowrap;border-bottom:1px solid var(--border);
+}
+td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tbody tr:hover td{background:var(--surface-2);}
+.td-mono{
+  font-family:'SF Mono','Fira Code',Consolas,monospace;
+  font-size:12px;word-break:break-all;max-width:240px;
+}
+.td-actions{display:flex;gap:4px;align-items:center;}
+
+/* ── Type Badge ── */
+.type-badge{
+  padding:2px 7px;border-radius:4px;font-size:11px;
+  font-weight:700;font-family:monospace;white-space:nowrap;
+}
+.type-A{background:#dbeafe;color:#1d4ed8;}
+.type-AAAA{background:#ede9fe;color:#6d28d9;}
+.type-CNAME{background:#dcfce7;color:#15803d;}
+.type-MX{background:#fef9c3;color:#854d0e;}
+.type-TXT{background:#f3f4f6;color:#374151;}
+.type-NS{background:#fce7f3;color:#9d174d;}
+.type-SRV{background:#ffedd5;color:#9a3412;}
+.type-CAA{background:#e0f2fe;color:#0369a1;}
+.type-PTR{background:#f0fdf4;color:#166534;}
+.type-default{background:var(--surface-3);color:var(--text-secondary);}
+
+/* ── Proxy ── */
+.proxy-on{color:#F6821F;font-size:12px;font-weight:500;}
+.proxy-off{color:var(--text-muted);font-size:12px;}
+
+/* ── Modal ── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.45);
+  display:flex;align-items:center;justify-content:center;
+  z-index:1000;padding:16px;backdrop-filter:blur(2px);
+  animation:fadeIn .15s ease;
+}
+.modal{
+  background:var(--surface);border-radius:var(--radius);
+  box-shadow:var(--shadow-lg);width:100%;max-width:540px;
+  max-height:90vh;overflow-y:auto;
+  animation:slideUp .2s cubic-bezier(.4,0,.2,1);
+}
+.modal-header{
+  padding:20px 24px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;background:var(--surface);z-index:1;
+}
+.modal-title{font-size:16px;font-weight:700;}
+.modal-body{padding:20px 24px;}
+.modal-footer{
+  padding:16px 24px;border-top:1px solid var(--border);
+  display:flex;justify-content:flex-end;gap:8px;
+  position:sticky;bottom:0;background:var(--surface);
+}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes slideUp{from{transform:translateY(16px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+
+/* ── Toast ── */
+.toast-container{
+  position:fixed;bottom:24px;right:24px;z-index:2000;
+  display:flex;flex-direction:column;gap:8px;
+}
+.toast{
+  background:#1a1a2e;color:#fff;padding:12px 16px;
+  border-radius:var(--radius-sm);box-shadow:var(--shadow-lg);
+  font-size:13px;display:flex;align-items:center;gap:10px;
+  min-width:260px;max-width:380px;
+  animation:toastIn .25s cubic-bezier(.4,0,.2,1);
+}
+.toast.success{border-left:3px solid var(--success);}
+.toast.error{border-left:3px solid var(--danger);}
+.toast.info{border-left:3px solid var(--info);}
+.toast-icon{font-size:15px;flex-shrink:0;}
+.toast.success .toast-icon{color:var(--success);}
+.toast.error .toast-icon{color:var(--danger);}
+.toast.info .toast-icon{color:var(--info);}
+@keyframes toastIn{from{transform:translateX(20px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+
+/* ── Spinner ── */
+.spinner{
+  width:20px;height:20px;border:2.5px solid var(--border);
+  border-top-color:var(--primary);border-radius:50%;
+  animation:spin .7s linear infinite;flex-shrink:0;
+}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-wrap{
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:60px 20px;gap:16px;color:var(--text-secondary);
+}
+.loading-wrap .spinner{width:36px;height:36px;border-width:3px;}
+
+/* ── Empty State ── */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text-secondary);}
+.empty-state i{font-size:48px;color:var(--text-muted);margin-bottom:16px;display:block;}
+.empty-state h3{font-size:16px;font-weight:600;margin-bottom:6px;color:var(--text-primary);}
+
+/* ── Pagination ── */
+.pagination{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 16px;border-top:1px solid var(--border);
+  font-size:13px;color:var(--text-secondary);
+}
+
+/* ── Misc ── */
+.hidden{display:none!important;}
+.ml-auto{margin-left:auto;}
+.w-full{width:100%;}
+.mb-0{margin-bottom:0;}
+
+/* ── Responsive ── */
+@media(max-width:640px){
+  .main{padding:16px;}
+  .topbar{padding:0 16px;}
+  .auth-card{padding:24px;}
+  .form-row,.form-row-3{grid-template-columns:1fr;}
+  .zones-grid{grid-template-columns:1fr;}
+  .dns-toolbar{flex-direction:column;align-items:flex-start;}
+  .search-bar input{width:100%!important;}
+  th:nth-child(4),td:nth-child(4),
+  th:nth-child(5),td:nth-child(5){display:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ Topbar ══ -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;">
+    <div class="logo">
+      <div class="logo-icon"><i class="fa-solid fa-cloud"></i></div>
+      <span>CF DNS 管理</span>
+    </div>
+    <div class="breadcrumb hidden" id="breadcrumb">
+      <span class="bc-sep">/</span>
+      <span class="bc-link" onclick="goZones()">域名列表</span>
+      <span class="bc-sep hidden" id="bc-sep2">/</span>
+      <span id="bc-zone"></span>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span id="topbar-user" style="font-size:12px;color:var(--text-muted);"></span>
+    <button class="btn btn-ghost btn-sm hidden" id="btn-logout" onclick="logout()">
+      <i class="fa-solid fa-right-from-bracket"></i> 退出
+    </button>
+  </div>
+</div>
+
+<!-- ══ Toast Container ══ -->
+<div class="toast-container" id="toasts"></div>
+
+<!-- ══ Modal ══ -->
+<div class="modal-overlay hidden" id="modal-overlay"
+     onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-box">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title"></span>
+      <button class="btn btn-ghost btn-icon btn-sm" onclick="closeModal()">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     AUTH VIEW
+══════════════════════════════════════ -->
+<div id="view-auth">
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div style="font-size:42px;margin-bottom:10px;">☁️</div>
+        <h2>Cloudflare DNS 管理</h2>
+        <p>输入 API 凭证以管理您的 DNS 记录</p>
+      </div>
+
+      <div class="auth-tabs">
+        <div class="auth-tab active" id="tab-token" onclick="switchTab('token')">API Token</div>
+        <div class="auth-tab" id="tab-global" onclick="switchTab('global')">Global API Key</div>
+      </div>
+
+      <!-- Token 表单 -->
+      <div id="form-token">
+        <div class="alert alert-info">
+          <i class="fa-solid fa-circle-info"></i>
+          <span>推荐使用 API Token，权限更精细。需要 <b>Zone:DNS:Edit</b> 权限。</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">API Token</label>
+          <input type="password" class="form-control" id="inp-token"
+                 placeholder="输入您的 API Token" autocomplete="off">
+        </div>
+      </div>
+
+      <!-- Global Key 表单 -->
+      <div id="form-global" class="hidden">
+        <div class="alert alert-warning">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span>Global API Key 拥有账户完整权限，请谨慎使用。</span>
+        </div>
+        <div class="form-group">
+          <label class="form-label">账户邮箱</label>
+          <input type="email" class="form-control" id="inp-email"
+                 placeholder="your@email.com" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Global API Key</label>
+          <input type="password" class="form-control" id="inp-gkey"
+                 placeholder="输入您的 Global API Key" autocomplete="off">
+        </div>
+      </div>
+
+      <div id="auth-error" class="alert alert-danger hidden" style="margin-top:4px;">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <span id="auth-error-msg"></span>
+      </div>
+
+      <button class="btn btn-primary" id="btn-connect" onclick="doAuth()"
+              style="width:100%;justify-content:center;margin-top:4px;">
+        <i class="fa-solid fa-plug"></i> 连接
+      </button>
+
+      <div style="margin-top:16px;text-align:center;font-size:12px;color:var(--text-muted);">
+        凭证仅保存在当前页面内存中，刷新后自动清除
+      </div>
+    </div>
+  </div>
+</div>
+<!-- ══════════════════════════════════════
+     ZONES VIEW
+══════════════════════════════════════ -->
+<div id="view-zones" class="hidden">
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">域名列表</div>
+        <div class="page-subtitle" id="zones-subtitle"></div>
+      </div>
+      <div class="search-bar">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" class="form-control" id="zone-search"
+               placeholder="搜索域名…" style="width:240px;" oninput="renderZones()">
+      </div>
+    </div>
+    <div id="zones-content"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     DNS VIEW
+══════════════════════════════════════ -->
+<div id="view-dns" class="hidden">
+  <div class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title" id="dns-title">DNS 记录</div>
+        <div class="page-subtitle" id="dns-subtitle"></div>
+      </div>
+      <button class="btn btn-primary" onclick="openAddRecord()">
+        <i class="fa-solid fa-plus"></i> 添加记录
+      </button>
+    </div>
+
+    <div class="dns-toolbar">
+      <div class="search-bar">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" class="form-control" id="dns-search"
+               placeholder="搜索名称/内容…" style="width:220px;" oninput="renderDNS()">
+      </div>
+      <div class="type-filter" id="type-filter"></div>
+      <button class="btn btn-secondary btn-sm" style="margin-left:auto;" onclick="loadDNS()">
+        <i class="fa-solid fa-rotate-right"></i> 刷新
+      </button>
+    </div>
+
+    <div id="dns-content"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════ -->
+<script>
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+const S = {
+  authMode: 'token',
+  token: '',
+  email: '',
+  zones: [],
+  currentZone: null,
+  records: [],
+  typeFilter: 'ALL',
+};
+
+//! 将这里修改为自己的cf worker地址
+const CF = 'https://api.cloudflare.com/client/v4';
+
+const ALL_TYPES = [
+  'A','AAAA','CNAME','MX','TXT','NS','SRV','CAA','PTR',
+  'CERT','DNSKEY','DS','HTTPS','LOC','NAPTR','SMIMEA',
+  'SSHFP','SVCB','TLSA','URI'
+];
+
+// ═══════════════════════════════════════
+//  VIEW SWITCHER
+// ═══════════════════════════════════════
+function showView(name) {
+  ['auth','zones','dns'].forEach(v => {
+    document.getElementById('view-' + v).classList.toggle('hidden', v !== name);
+  });
+  const bc    = document.getElementById('breadcrumb');
+  const sep2  = document.getElementById('bc-sep2');
+  const bcZ   = document.getElementById('bc-zone');
+  const btnLo = document.getElementById('btn-logout');
+
+  if (name === 'auth') {
+    bc.classList.add('hidden');
+    btnLo.classList.add('hidden');
+  } else {
+    bc.classList.remove('hidden');
+    btnLo.classList.remove('hidden');
+    if (name === 'zones') {
+      sep2.classList.add('hidden');
+      bcZ.textContent = '';
+    } else {
+      sep2.classList.remove('hidden');
+      bcZ.textContent = S.currentZone?.name || '';
+    }
+  }
+}
+
+// ═══════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════
+function switchTab(mode) {
+  S.authMode = mode;
+  document.getElementById('tab-token').classList.toggle('active', mode === 'token');
+  document.getElementById('tab-global').classList.toggle('active', mode === 'global');
+  document.getElementById('form-token').classList.toggle('hidden', mode !== 'token');
+  document.getElementById('form-global').classList.toggle('hidden', mode !== 'global');
+  document.getElementById('auth-error').classList.add('hidden');
+}
+
+async function doAuth() {
+  const btn    = document.getElementById('btn-connect');
+  const errBox = document.getElementById('auth-error');
+  errBox.classList.add('hidden');
+
+  if (S.authMode === 'token') {
+    S.token = document.getElementById('inp-token').value.trim();
+    S.email = '';
+    if (!S.token) { showAuthErr('请输入 API Token'); return; }
+  } else {
+    S.email = document.getElementById('inp-email').value.trim();
+    S.token = document.getElementById('inp-gkey').value.trim();
+    if (!S.email || !S.token) { showAuthErr('请填写邮箱和 API Key'); return; }
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="width:14px;height:14px;border-width:2px;"></div> 验证中…';
+
+  try {
+    const verifyUrl = S.authMode === 'token'
+      ? `${CF}/user/tokens/verify`
+      : `${CF}/user`;
+    const res = await cfFetch(verifyUrl);
+    if (!res.success) throw new Error(res.errors?.[0]?.message || '认证失败');
+
+    const info = S.authMode === 'token'
+      ? (res.result?.status === 'active' ? '✓ Token 有效' : '⚠ Token 状态异常')
+      : (res.result?.email || '已登录');
+    document.getElementById('topbar-user').textContent = info;
+
+    toast('认证成功', 'success');
+    await loadZones();
+    showView('zones');
+  } catch(e) {
+    showAuthErr(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-plug"></i> 连接';
+  }
+}
+
+function showAuthErr(msg) {
+  const box = document.getElementById('auth-error');
+  document.getElementById('auth-error-msg').textContent = msg;
+  box.classList.remove('hidden');
+}
+
+function logout() {
+  S.token = ''; S.email = '';
+  S.zones = []; S.records = []; S.currentZone = null;
+  document.getElementById('inp-token').value = '';
+  document.getElementById('inp-email').value = '';
+  document.getElementById('inp-gkey').value  = '';
+  document.getElementById('topbar-user').textContent = '';
+  document.getElementById('auth-error').classList.add('hidden');
+  showView('auth');
+}
+
+// ═══════════════════════════════════════
+//  CF FETCH HELPER
+// ═══════════════════════════════════════
+async function cfFetch(url, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (S.authMode === 'token') {
+    headers['Authorization'] = `Bearer ${S.token}`;
+  } else {
+    headers['X-Auth-Email'] = S.email;
+    headers['X-Auth-Key']   = S.token;
+  }
+  const res = await fetch(url, {
+    ...opts,
+    headers: { ...headers, ...(opts.headers || {}) }
+  });
+  return res.json();
+}
+
+// ═══════════════════════════════════════
+//  ZONES
+// ═══════════════════════════════════════
+async function loadZones() {
+  document.getElementById('zones-content').innerHTML =
+    `<div class="loading-wrap"><div class="spinner"></div><span>加载域名列表…</span></div>`;
+  try {
+    let all = [], page = 1, totalPages = 1;
+    while (page <= totalPages) {
+      const r = await cfFetch(`${CF}/zones?per_page=50&page=${page}`);
+      if (!r.success) throw new Error(r.errors?.[0]?.message || '获取域名失败');
+      all = all.concat(r.result || []);
+      totalPages = r.result_info?.total_pages || 1;
+      page++;
+    }
+    S.zones = all;
+    document.getElementById('zones-subtitle').textContent = `共 ${all.length} 个域名`;
+    renderZones();
+  } catch(e) {
+    document.getElementById('zones-content').innerHTML =
+      `<div class="alert alert-danger" style="margin-top:8px;">
+         <i class="fa-solid fa-circle-xmark"></i><span>${e.message}</span>
+       </div>`;
+  }
+}
+
+function renderZones() {
+  const q    = document.getElementById('zone-search').value.trim().toLowerCase();
+  const list = S.zones.filter(z => !q || z.name.toLowerCase().includes(q));
+  const el   = document.getElementById('zones-content');
+
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state">
+      <i class="fa-solid fa-globe"></i>
+      <h3>${q ? '未找到匹配域名' : '暂无域名'}</h3>
+      <p>${q ? '请尝试其他关键词' : '该账户下没有域名'}</p>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = `<div class="zones-grid">${list.map(z => `
+    <div class="zone-card" onclick="selectZone('${z.id}')">
+      <div>
+        <div class="zone-name">${escHtml(z.name)}</div>
+        <div class="zone-meta">${z.id}</div>
+      </div>
+      <div class="zone-footer">
+        <span class="badge badge-${z.status}">${z.status}</span>
+        <span class="badge badge-${z.plan?.legacy_id || 'free'}">${z.plan?.name || 'Free'}</span>
+      </div>
+    </div>`).join('')}
+  </div>`;
+}
+
+function selectZone(id) {
+  S.currentZone = S.zones.find(z => z.id === id);
+  S.typeFilter  = 'ALL';
+  document.getElementById('dns-title').textContent    = S.currentZone.name;
+  document.getElementById('dns-subtitle').textContent = `Zone ID: ${S.currentZone.id}`;
+  showView('dns');
+  loadDNS();
+}
+
+function goZones() {
+  showView('zones');
+  renderZones();
+}
+// ═══════════════════════════════════════
+//  DNS RECORDS — LOAD & RENDER
+// ═══════════════════════════════════════
+async function loadDNS() {
+  document.getElementById('dns-content').innerHTML =
+    `<div class="loading-wrap"><div class="spinner"></div><span>加载 DNS 记录…</span></div>`;
+  try {
+    let all = [], page = 1, totalPages = 1;
+    while (page <= totalPages) {
+      const r = await cfFetch(
+        `${CF}/zones/${S.currentZone.id}/dns_records?per_page=100&page=${page}`
+      );
+      if (!r.success) throw new Error(r.errors?.[0]?.message || '获取记录失败');
+      all = all.concat(r.result || []);
+      totalPages = r.result_info?.total_pages || 1;
+      page++;
+    }
+    S.records = all;
+    buildTypeFilter();
+    renderDNS();
+  } catch(e) {
+    document.getElementById('dns-content').innerHTML =
+      `<div class="alert alert-danger" style="margin-top:8px;">
+         <i class="fa-solid fa-circle-xmark"></i><span>${e.message}</span>
+       </div>`;
+  }
+}
+
+function buildTypeFilter() {
+  const types = ['ALL', ...new Set(S.records.map(r => r.type).sort())];
+  document.getElementById('type-filter').innerHTML = types.map(t => `
+    <div class="type-chip ${t === S.typeFilter ? 'active' : ''}"
+         onclick="setTypeFilter('${t}')">${t}</div>
+  `).join('');
+}
+
+function setTypeFilter(t) {
+  S.typeFilter = t;
+  buildTypeFilter();
+  renderDNS();
+}
+
+function renderDNS() {
+  const q    = document.getElementById('dns-search').value.trim().toLowerCase();
+  let   list = S.records;
+
+  if (S.typeFilter !== 'ALL') {
+    list = list.filter(r => r.type === S.typeFilter);
+  }
+  if (q) {
+    list = list.filter(r =>
+      r.name.toLowerCase().includes(q) ||
+      (r.content || '').toLowerCase().includes(q)
+    );
+  }
+
+  const el = document.getElementById('dns-content');
+
+  if (!list.length) {
+    el.innerHTML = `<div class="table-wrap">
+      <div class="empty-state">
+        <i class="fa-solid fa-list-ul"></i>
+        <h3>没有匹配的记录</h3>
+        <p>尝试更换筛选条件，或点击「添加记录」新建</p>
+      </div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>类型</th>
+              <th>名称</th>
+              <th>内容</th>
+              <th>TTL</th>
+              <th>优先级</th>
+              <th>代理</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(r => recordRow(r)).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <span>显示 <b>${list.length}</b> 条，共 <b>${S.records.length}</b> 条记录</span>
+      </div>
+    </div>`;
+}
+
+function recordRow(r) {
+  const typeClass = ['A','AAAA','CNAME','MX','TXT','NS','SRV','CAA','PTR']
+    .includes(r.type) ? `type-${r.type}` : 'type-default';
+
+  const ttl  = r.ttl === 1 ? '自动' : `${r.ttl}s`;
+  const prio = r.priority != null
+    ? r.priority
+    : (r.data?.priority != null ? r.data.priority : '—');
+
+  const proxy = r.proxiable
+    ? (r.proxied
+        ? `<span class="proxy-on">🟠 已代理</span>`
+        : `<span class="proxy-off">⚪ 仅 DNS</span>`)
+    : `<span class="proxy-off">—</span>`;
+
+  const content = escHtml(truncate(formatContent(r), 52));
+  const fullContent = escHtml(formatContent(r));
+
+  return `<tr>
+    <td><span class="type-badge ${typeClass}">${r.type}</span></td>
+    <td class="td-mono" title="${escHtml(r.name)}">${escHtml(truncate(r.name, 40))}</td>
+    <td class="td-mono" title="${fullContent}">${content}</td>
+    <td>${ttl}</td>
+    <td>${prio}</td>
+    <td>${proxy}</td>
+    <td>
+      <div class="td-actions">
+        <button class="btn btn-ghost btn-icon btn-sm" title="编辑"
+                onclick="openEditRecord('${r.id}')">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="btn btn-ghost btn-icon btn-sm" title="删除"
+                style="color:var(--danger);"
+                onclick="openDeleteRecord('${r.id}')">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function formatContent(r) {
+  if (r.type === 'SRV' && r.data) {
+    const d = r.data;
+    return `${d.priority ?? 0} ${d.weight ?? 0} ${d.port ?? 0} ${d.target ?? ''}`;
+  }
+  if (r.type === 'CAA' && r.data) {
+    return `${r.data.flags ?? 0} ${r.data.tag ?? ''} "${r.data.value ?? ''}"`;
+  }
+  if (r.type === 'MX') {
+    return `${r.content} (优先级 ${r.priority})`;
+  }
+  return r.content || '';
+}
+
+function truncate(s, n) {
+  if (!s) return '';
+  return s.length > n ? s.slice(0, n) + '…' : s;
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;')
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;')
+          .replace(/"/g,'&quot;');
+}
+
+function getRecordById(id) {
+  return S.records.find(r => r.id === id);
+}
+
+// ═══════════════════════════════════════
+//  RECORD MODAL — OPEN
+// ═══════════════════════════════════════
+function openAddRecord() {
+  openRecordModal(null);
+}
+
+function openEditRecord(id) {
+  openRecordModal(getRecordById(id));
+}
+
+function openRecordModal(record) {
+  const isEdit = !!record;
+  document.getElementById('modal-title').textContent =
+    isEdit ? '编辑 DNS 记录' : '添加 DNS 记录';
+
+  const typeOptions = ALL_TYPES.map(t =>
+    `<option value="${t}" ${record?.type === t ? 'selected' : ''}>${t}</option>`
+  ).join('');
+
+  document.getElementById('modal-body').innerHTML = `
+    ${isEdit ? `
+    <div class="alert alert-warning">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span>Cloudflare 不支持修改记录类型。如需更改类型，请删除后重新添加。</span>
+    </div>` : ''}
+    <div class="form-group">
+      <label class="form-label">记录类型</label>
+      <select class="form-control" id="f-type"
+              onchange="updateFormFields(null)"
+              ${isEdit ? 'disabled' : ''}>
+        ${typeOptions}
+      </select>
+    </div>
+    <div id="dynamic-fields"></div>
+  `;
+
+  document.getElementById('modal-footer').innerHTML = `
+    <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" id="btn-save-record"
+            onclick="saveRecord(${isEdit ? `'${record.id}'` : 'null'})">
+      <i class="fa-solid fa-floppy-disk"></i>
+      ${isEdit ? '保存修改' : '添加记录'}
+    </button>
+  `;
+
+  openModal();
+  updateFormFields(record);
+}
+
+// ═══════════════════════════════════════
+//  RECORD MODAL — DYNAMIC FIELDS
+// ═══════════════════════════════════════
+function ttlSelect(current) {
+  const opts = [
+    [1,    '自动'],
+    [60,   '1 分钟'],
+    [120,  '2 分钟'],
+    [300,  '5 分钟'],
+    [600,  '10 分钟'],
+    [1800, '30 分钟'],
+    [3600, '1 小时'],
+    [7200, '2 小时'],
+    [18000,'5 小时'],
+    [43200,'12 小时'],
+    [86400,'1 天'],
+  ];
+  const known = opts.map(o => o[0]);
+  const isCustom = current && current !== 1 && !known.includes(current);
+  return `
+    <select class="form-control" id="f-ttl" onchange="onTTLChange()">
+      ${opts.map(([v,l]) =>
+        `<option value="${v}" ${current === v || (!current && v === 1) ? 'selected' : ''}>${l}</option>`
+      ).join('')}
+      <option value="custom" ${isCustom ? 'selected' : ''}>自定义…</option>
+    </select>
+    <div id="ttl-custom-wrap" style="margin-top:8px;${isCustom ? '' : 'display:none;'}">
+      <input type="number" class="form-control" id="f-ttl-custom"
+             min="60" max="86400" placeholder="60 ~ 86400 秒"
+             value="${isCustom ? current : ''}">
+    </div>`;
+}
+
+function proxyToggle(proxied) {
+  return `
+    <div class="form-group" style="margin-top:4px;">
+      <label class="form-label">代理状态</label>
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="f-proxied"
+                 ${proxied ? 'checked' : ''}
+                 onchange="onProxyChange()">
+          <span class="toggle-slider"></span>
+        </label>
+        <span class="toggle-label" id="proxy-label">
+          ${proxied ? '🟠 已代理（CDN + 隐藏源 IP）' : '⚪ 仅 DNS（直接解析）'}
+        </span>
+      </div>
+    </div>`;
+}
+function updateFormFields(prefill) {
+  const type = document.getElementById('f-type').value;
+  const r    = prefill || {};
+  const el   = document.getElementById('dynamic-fields');
+
+  // ── 公共：名称字段 ──
+  const nameField = `
+    <div class="form-group">
+      <label class="form-label">名称</label>
+      <input type="text" class="form-control" id="f-name"
+             placeholder="@ 代表根域名，或输入子域名如 www"
+             value="${escHtml(r.name || '')}">
+      <div class="form-hint">使用 @ 代表根域名</div>
+    </div>`;
+
+  // ── 公共：TTL 行 ──
+  const ttlRow = `
+    <div class="form-group">
+      <label class="form-label">TTL</label>
+      ${ttlSelect(r.ttl)}
+    </div>`;
+
+  let html = nameField;
+
+  switch (type) {
+
+    case 'A':
+      html += `
+        <div class="form-group">
+          <label class="form-label">IPv4 地址</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="例：1.2.3.4"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}
+        ${proxyToggle(r.proxied)}`;
+      break;
+
+    case 'AAAA':
+      html += `
+        <div class="form-group">
+          <label class="form-label">IPv6 地址</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="例：2001:db8::1"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}
+        ${proxyToggle(r.proxied)}`;
+      break;
+
+    case 'CNAME':
+      html += `
+        <div class="form-group">
+          <label class="form-label">目标（Target）</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="例：example.com"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}
+        ${proxyToggle(r.proxied)}`;
+      break;
+
+    case 'MX':
+      html += `
+        <div class="form-row">
+          <div class="form-group mb-0">
+            <label class="form-label">邮件服务器</label>
+            <input type="text" class="form-control" id="f-content"
+                   placeholder="例：mail.example.com"
+                   value="${escHtml(r.content || '')}">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">优先级</label>
+            <input type="number" class="form-control" id="f-priority"
+                   min="0" max="65535" placeholder="10"
+                   value="${r.priority ?? 10}">
+          </div>
+        </div>
+        <div style="margin-top:12px;">${ttlRow}</div>`;
+      break;
+
+    case 'TXT':
+      html += `
+        <div class="form-group">
+          <label class="form-label">内容</label>
+          <textarea class="form-control" id="f-content" rows="4"
+                    placeholder="例：v=spf1 include:example.com ~all"
+          >${escHtml(r.content || '')}</textarea>
+          <div class="form-hint">TXT 记录内容，无需手动加引号</div>
+        </div>
+        ${ttlRow}`;
+      break;
+
+    case 'NS':
+      html += `
+        <div class="form-group">
+          <label class="form-label">名称服务器</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="例：ns1.example.com"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}`;
+      break;
+
+    case 'SRV': {
+      const d = r.data || {};
+      html += `
+        <div class="form-row-3">
+          <div class="form-group mb-0">
+            <label class="form-label">优先级</label>
+            <input type="number" class="form-control" id="f-srv-priority"
+                   min="0" max="65535" value="${d.priority ?? 0}">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">权重</label>
+            <input type="number" class="form-control" id="f-srv-weight"
+                   min="0" max="65535" value="${d.weight ?? 0}">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">端口</label>
+            <input type="number" class="form-control" id="f-srv-port"
+                   min="0" max="65535" value="${d.port ?? 0}">
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label">目标</label>
+          <input type="text" class="form-control" id="f-srv-target"
+                 placeholder="例：sip.example.com"
+                 value="${escHtml(d.target || '')}">
+        </div>
+        <div style="margin-top:4px;">${ttlRow}</div>`;
+      break;
+    }
+
+    case 'CAA': {
+      const d = r.data || {};
+      html += `
+        <div class="form-row">
+          <div class="form-group mb-0">
+            <label class="form-label">Flag</label>
+            <input type="number" class="form-control" id="f-caa-flags"
+                   min="0" max="255" value="${d.flags ?? 0}">
+          </div>
+          <div class="form-group mb-0">
+            <label class="form-label">Tag</label>
+            <select class="form-control" id="f-caa-tag">
+              <option value="issue"     ${d.tag === 'issue'     ? 'selected' : ''}>issue</option>
+              <option value="issuewild" ${d.tag === 'issuewild' ? 'selected' : ''}>issuewild</option>
+              <option value="iodef"     ${d.tag === 'iodef'     ? 'selected' : ''}>iodef</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label">Value</label>
+          <input type="text" class="form-control" id="f-caa-value"
+                 placeholder="例：letsencrypt.org"
+                 value="${escHtml(d.value || '')}">
+        </div>
+        <div style="margin-top:4px;">${ttlRow}</div>`;
+      break;
+    }
+
+    case 'PTR':
+      html += `
+        <div class="form-group">
+          <label class="form-label">指向域名</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="例：hostname.example.com"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}`;
+      break;
+
+    default:
+      html += `
+        <div class="form-group">
+          <label class="form-label">内容</label>
+          <input type="text" class="form-control" id="f-content"
+                 placeholder="记录内容"
+                 value="${escHtml(r.content || '')}">
+        </div>
+        ${ttlRow}`;
+      break;
+  }
+
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════
+//  TTL & PROXY CHANGE HANDLERS
+// ═══════════════════════════════════════
+function onTTLChange() {
+  const v    = document.getElementById('f-ttl').value;
+  const wrap = document.getElementById('ttl-custom-wrap');
+  if (wrap) wrap.style.display = v === 'custom' ? '' : 'none';
+
+  // 代理开启时强制自动 TTL
+  const proxied = document.getElementById('f-proxied');
+  if (proxied?.checked && v !== '1') {
+    document.getElementById('f-ttl').value = '1';
+    if (wrap) wrap.style.display = 'none';
+  }
+}
+
+function onProxyChange() {
+  const cb  = document.getElementById('f-proxied');
+  const lbl = document.getElementById('proxy-label');
+  if (cb.checked) {
+    lbl.textContent = '🟠 已代理（CDN + 隐藏源 IP）';
+    const sel = document.getElementById('f-ttl');
+    if (sel) sel.value = '1';
+    const wrap = document.getElementById('ttl-custom-wrap');
+    if (wrap) wrap.style.display = 'none';
+  } else {
+    lbl.textContent = '⚪ 仅 DNS（直接解析）';
+  }
+}
+
+// ═══════════════════════════════════════
+//  BUILD PAYLOAD
+// ═══════════════════════════════════════
+function buildPayload() {
+  const type = document.getElementById('f-type').value;
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) throw new Error('名称不能为空');
+
+  // TTL
+  let ttlVal = document.getElementById('f-ttl').value;
+  if (ttlVal === 'custom') {
+    ttlVal = parseInt(document.getElementById('f-ttl-custom').value);
+    if (!ttlVal || ttlVal < 60 || ttlVal > 86400) {
+      throw new Error('自定义 TTL 须在 60 ~ 86400 秒之间');
+    }
+  } else {
+    ttlVal = parseInt(ttlVal);
+  }
+
+  const proxied = document.getElementById('f-proxied')?.checked || false;
+  if (proxied) ttlVal = 1;
+
+  const base = { type, name, ttl: ttlVal, proxied };
+
+  // SRV
+  if (type === 'SRV') {
+    const priority = parseInt(document.getElementById('f-srv-priority').value) || 0;
+    const weight   = parseInt(document.getElementById('f-srv-weight').value)   || 0;
+    const port     = parseInt(document.getElementById('f-srv-port').value)     || 0;
+    const target   = document.getElementById('f-srv-target').value.trim();
+    if (!target) throw new Error('SRV 目标不能为空');
+    return { ...base, data: { priority, weight, port, target } };
+  }
+
+  // CAA
+  if (type === 'CAA') {
+    const flags = parseInt(document.getElementById('f-caa-flags').value) || 0;
+    const tag   = document.getElementById('f-caa-tag').value;
+    const value = document.getElementById('f-caa-value').value.trim();
+    if (!value) throw new Error('CAA Value 不能为空');
+    return { ...base, data: { flags, tag, value } };
+  }
+
+  // MX
+  if (type === 'MX') {
+    const content  = document.getElementById('f-content').value.trim();
+    const priority = parseInt(document.getElementById('f-priority').value) || 10;
+    if (!content) throw new Error('邮件服务器地址不能为空');
+    return { ...base, content, priority };
+  }
+
+  // 通用
+  const content = document.getElementById('f-content').value.trim();
+  if (!content) throw new Error('内容不能为空');
+  return { ...base, content };
+}
+// ═══════════════════════════════════════
+//  SAVE RECORD (ADD / EDIT)
+// ═══════════════════════════════════════
+async function saveRecord(id) {
+  const btn = document.getElementById('btn-save-record');
+  let payload;
+
+  try {
+    payload = buildPayload();
+  } catch(e) {
+    toast(e.message, 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML =
+    '<div class="spinner" style="width:14px;height:14px;border-width:2px;"></div> 保存中…';
+
+  try {
+    let res;
+    if (id) {
+      // 编辑：PUT 替换整条记录
+      res = await cfFetch(
+        `${CF}/zones/${S.currentZone.id}/dns_records/${id}`,
+        { method: 'PUT', body: JSON.stringify(payload) }
+      );
+    } else {
+      // 新增：POST
+      res = await cfFetch(
+        `${CF}/zones/${S.currentZone.id}/dns_records`,
+        { method: 'POST', body: JSON.stringify(payload) }
+      );
+    }
+
+    if (!res.success) {
+      const msg = res.errors?.map(e => e.message).join('；') || '操作失败';
+      throw new Error(msg);
+    }
+
+    toast(id ? '记录已更新 ✓' : '记录已添加 ✓', 'success');
+    closeModal();
+    await loadDNS();
+  } catch(e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML =
+      `<i class="fa-solid fa-floppy-disk"></i> ${id ? '保存修改' : '添加记录'}`;
+  }
+}
+
+// ═══════════════════════════════════════
+//  DELETE RECORD
+// ═══════════════════════════════════════
+function openDeleteRecord(id) {
+  const r = getRecordById(id);
+  if (!r) return;
+
+  const typeClass = ['A','AAAA','CNAME','MX','TXT','NS','SRV','CAA','PTR']
+    .includes(r.type) ? `type-${r.type}` : 'type-default';
+
+  document.getElementById('modal-title').textContent = '删除 DNS 记录';
+
+  document.getElementById('modal-body').innerHTML = `
+    <div class="alert alert-danger">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span>此操作<b>不可撤销</b>，确认要删除以下记录吗？</span>
+    </div>
+    <div style="
+      background:var(--surface-2);border-radius:var(--radius-sm);
+      padding:14px;font-size:13px;line-height:2;
+    ">
+      <div>
+        <b>类型：</b>
+        <span class="type-badge ${typeClass}">${r.type}</span>
+      </div>
+      <div>
+        <b>名称：</b>
+        <code style="font-size:12px;background:var(--surface-3);
+                     padding:1px 5px;border-radius:3px;">
+          ${escHtml(r.name)}
+        </code>
+      </div>
+      <div>
+        <b>内容：</b>
+        <code style="font-size:12px;background:var(--surface-3);
+                     padding:1px 5px;border-radius:3px;word-break:break-all;">
+          ${escHtml(truncate(formatContent(r), 60))}
+        </code>
+      </div>
+      <div><b>TTL：</b>${r.ttl === 1 ? '自动' : r.ttl + 's'}</div>
+    </div>`;
+
+  document.getElementById('modal-footer').innerHTML = `
+    <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+    <button class="btn btn-danger" id="btn-confirm-del"
+            onclick="confirmDelete('${id}')">
+      <i class="fa-solid fa-trash"></i> 确认删除
+    </button>`;
+
+  openModal();
+}
+
+async function confirmDelete(id) {
+  const btn = document.getElementById('btn-confirm-del');
+  btn.disabled = true;
+  btn.innerHTML =
+    '<div class="spinner" style="width:14px;height:14px;border-width:2px;"></div> 删除中…';
+
+  try {
+    const res = await cfFetch(
+      `${CF}/zones/${S.currentZone.id}/dns_records/${id}`,
+      { method: 'DELETE' }
+    );
+    if (!res.success) {
+      const msg = res.errors?.map(e => e.message).join('；') || '删除失败';
+      throw new Error(msg);
+    }
+    toast('记录已删除 ✓', 'success');
+    closeModal();
+    await loadDNS();
+  } catch(e) {
+    toast(e.message, 'error');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-trash"></i> 确认删除';
+  }
+}
+
+// ═══════════════════════════════════════
+//  MODAL HELPERS
+// ═══════════════════════════════════════
+function openModal() {
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+// ═══════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════
+function toast(msg, type = 'info') {
+  const icons = {
+    success: 'fa-circle-check',
+    error:   'fa-circle-xmark',
+    info:    'fa-circle-info',
+  };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `
+    <i class="fa-solid ${icons[type] || icons.info} toast-icon"></i>
+    <span>${escHtml(msg)}</span>`;
+
+  const container = document.getElementById('toasts');
+  container.appendChild(el);
+
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s, transform .3s';
+    el.style.opacity    = '0';
+    el.style.transform  = 'translateX(20px)';
+    setTimeout(() => el.remove(), 320);
+  }, 3500);
+}
+
+// ═══════════════════════════════════════
+//  KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════
+document.addEventListener('keydown', e => {
+  // ESC 关闭弹窗
+  if (e.key === 'Escape') {
+    const overlay = document.getElementById('modal-overlay');
+    if (!overlay.classList.contains('hidden')) closeModal();
+  }
+  // Enter 触发认证（仅在 auth 页）
+  if (e.key === 'Enter') {
+    const authView = document.getElementById('view-auth');
+    if (!authView.classList.contains('hidden')) {
+      const btn = document.getElementById('btn-connect');
+      if (!btn.disabled) doAuth();
+    }
+  }
+});
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+showView('auth');
+</script>
+</body>
+</html>
