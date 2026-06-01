@@ -151,6 +151,14 @@ const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地�
 
 ---
 
+## 🖼️ 预览
+
+![login.png](./img/login.png)
+
+![main.png](./img/main.png)
+
+![dns.png](./img/dns.png)
+
 ## 📄 License
 
 ```
