@@ -159,6 +159,8 @@ const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地�
 
 ![dns.png](./img/dns.png)
 
+---
+
 ## 📄 License
 
 ```
