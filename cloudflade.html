@@ -455,9 +455,17 @@ tbody tr:hover td{background:var(--surface-2);}
         <div class="page-title" id="dns-title">DNS 记录</div>
         <div class="page-subtitle" id="dns-subtitle"></div>
       </div>
-      <button class="btn btn-primary" onclick="openAddRecord()">
-        <i class="fa-solid fa-plus"></i> 添加记录
-      </button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-secondary" onclick="exportRecords('csv')">
+          <i class="fa-solid fa-file-csv"></i> 导出 CSV
+        </button>
+        <button class="btn btn-secondary" onclick="exportRecords('json')">
+          <i class="fa-solid fa-file-code"></i> 导出 JSON
+        </button>
+        <button class="btn btn-primary" onclick="openAddRecord()">
+          <i class="fa-solid fa-plus"></i> 添加记录
+        </button>
+      </div>
     </div>
 
     <div class="dns-toolbar">
@@ -766,6 +774,7 @@ function renderDNS() {
               <th>TTL</th>
               <th>优先级</th>
               <th>代理</th>
+              <th>备注</th>
               <th>操作</th>
             </tr>
           </thead>
@@ -805,6 +814,10 @@ function recordRow(r) {
     <td>${ttl}</td>
     <td>${prio}</td>
     <td>${proxy}</td>
+    <td style="color:var(--text-muted);font-size:12px;max-width:160px;"
+        title="${escHtml(r.comment || '')}">
+      ${r.comment ? escHtml(truncate(r.comment, 24)) : '—'}
+    </td>
     <td>
       <div class="td-actions">
         <button class="btn btn-ghost btn-icon btn-sm" title="编辑"
@@ -1136,6 +1149,14 @@ function updateFormFields(prefill) {
         ${ttlRow}`;
       break;
   }
+  
+  html += `
+    <div class="form-group" style="margin-top:4px;">
+      <label class="form-label">备注（可选）</label>
+      <input type="text" class="form-control" id="f-comment"
+             placeholder="仅用于标注，不影响解析"
+             value="${escHtml(r.comment || '')}">
+    </div>`;
 
   el.innerHTML = html;
 }
@@ -1192,6 +1213,7 @@ function buildPayload() {
   const proxied = document.getElementById('f-proxied')?.checked || false;
   if (proxied) ttlVal = 1;
 
+  const comment = document.getElementById('f-comment')?.value.trim() || '';
   const base = { type, name, ttl: ttlVal, proxied };
 
   // SRV
@@ -1411,6 +1433,60 @@ document.addEventListener('keydown', e => {
     }
   }
 });
+
+// ═══════════════════════════════════════
+//  EXPORT RECORDS
+// ═══════════════════════════════════════
+function exportRecords(format) {
+  if (!S.records.length) {
+    toast('暂无记录可导出', 'info');
+    return;
+  }
+
+  const zone = S.currentZone.name;
+  let content, mime, ext;
+
+  if (format === 'json') {
+    content = JSON.stringify(S.records, null, 2);
+    mime    = 'application/json';
+    ext     = 'json';
+  } else {
+    // CSV：固定列顺序
+    const cols = ['type','name','content','ttl','priority','proxied','comment'];
+    const header = cols.join(',');
+    const rows = S.records.map(r => {
+      const values = {
+        type:     r.type,
+        name:     r.name,
+        content:  formatContent(r),
+        ttl:      r.ttl === 1 ? 'auto' : r.ttl,
+        priority: r.priority ?? (r.data?.priority ?? ''),
+        proxied:  r.proxied ?? false,
+        comment:  r.comment || '',
+      };
+      return cols.map(k => {
+        const v = String(values[k] ?? '');
+        // 含逗号/换行/引号时加双引号包裹
+        return /[,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+      }).join(',');
+    });
+    content = [header, ...rows].join('\n');
+    mime    = 'text/csv;charset=utf-8;';
+    ext     = 'csv';
+  }
+
+  const blob = new Blob([content], { type: mime });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `${zone}-dns.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+
+  toast(`已导出 ${zone}-dns.${ext}`, 'success');
+}
 
 // ═══════════════════════════════════════
 //  INIT
