@@ -153,10 +153,11 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 
 ### 导出记录
 
-点击「导出 CSV」或「导出 JSON」按钮，可将当前域名的所有 DNS 记录下载到本地：
+点击「导出」下拉菜单，可将当前域名的所有 DNS 记录导出为以下格式：
 
-- **JSON 格式**：保留 API 原始数据结构，适合备份或迁移
+- **BIND 格式**：Cloudflare默认导出格式，兼容 BIND / PowerDNS 等 DNS 服务器，可直接用于迁移或备份
 - **CSV 格式**：表格格式，包含类型、名称、内容、TTL、优先级、代理状态、备注等字段，适合用 Excel / Numbers 查看
+- **JSON 格式**：保留 Cloudflare API 原始数据结构，适合程序化处理或完整备份
 
 ---
 

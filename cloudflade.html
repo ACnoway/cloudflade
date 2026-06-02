@@ -1504,42 +1504,101 @@ function exportRecords(format) {
     mime    = 'application/json';
     ext     = 'json';
   } else if (format === 'bind') {
-    // BIND 格式
+    // BIND 格式 - 模仿 Cloudflare 官方导出
+    const now = new Date();
+    const dateStr = now.getFullYear() + '-' + 
+                    String(now.getMonth() + 1).padStart(2, '0') + '-' + 
+                    String(now.getDate()).padStart(2, '0') + ' ' +
+                    String(now.getHours()).padStart(2, '0') + ':' +
+                    String(now.getMinutes()).padStart(2, '0') + ':' +
+                    String(now.getSeconds()).padStart(2, '0');
+    
     const lines = [
-      `; DNS Zone File for ${zone}`,
-      `; Exported: ${new Date().toISOString()}`,
-      `; Total Records: ${S.records.length}`,
-      `;`,
-      `$ORIGIN ${zone}.`,
+      `;;`,
+      `;; Domain:     ${zone}.`,
+      `;; Exported:   ${dateStr}`,
+      `;;`,
+      `;; This file is intended for use for informational and archival`,
+      `;; purposes ONLY and MUST be edited before use on a production`,
+      `;; DNS server.  In particular, you must:`,
+      `;;   -- update the SOA record with the correct authoritative name server`,
+      `;;   -- update the SOA record with the contact e-mail address information`,
+      `;;   -- update the NS record(s) with the authoritative name servers for this domain.`,
+      `;;`,
+      `;; For further information, please consult the BIND documentation`,
+      `;; located on the following website:`,
+      `;;`,
+      `;; http://www.isc.org/`,
+      `;;`,
+      `;; And RFC 1035:`,
+      `;;`,
+      `;; http://www.ietf.org/rfc/rfc1035.txt`,
+      `;;`,
+      `;; Please note that we do NOT offer technical support for any use`,
+      `;; of this zone data, the BIND name server, or any other third-party`,
+      `;; DNS software.`,
+      `;;`,
+      `;; Use at your own risk.`,
       ``,
     ];
     
+    // 按类型分组
+    const byType = {};
     S.records.forEach(r => {
-      const name = r.name === zone ? '@' : r.name.replace(`.${zone}`, '');
-      const ttl  = r.ttl === 1 ? '' : r.ttl;
+      if (!byType[r.type]) byType[r.type] = [];
+      byType[r.type].push(r);
+    });
+    
+    // 类型排序（CF 顺序：SOA, NS, A, AAAA, CNAME, MX, TXT, SRV, CAA, 其他）
+    const typeOrder = ['SOA', 'NS', 'A', 'AAAA', 'CNAME', 'MX', 'TXT', 'SRV', 'CAA', 'PTR'];
+    const sorted = [];
+    typeOrder.forEach(t => { if (byType[t]) sorted.push(...byType[t]); });
+    Object.keys(byType).forEach(t => {
+      if (!typeOrder.includes(t)) sorted.push(...byType[t]);
+    });
+    
+    let lastType = '';
+    sorted.forEach(r => {
+      // 类型变化时加标题和空行
+      if (r.type !== lastType) {
+        if (lastType) lines.push('');
+        lines.push(`;; ${r.type} Records`);
+        lastType = r.type;
+      }
+      
+      const name = r.name + '.';
+      const ttl  = r.ttl === 1 ? 1 : r.ttl;
       const type = r.type;
       
       let rdata = '';
       if (type === 'MX') {
-        rdata = `${r.priority} ${r.content}`;
+        rdata = `${r.priority}\t${r.content}`;
       } else if (type === 'SRV' && r.data) {
         rdata = `${r.data.priority} ${r.data.weight} ${r.data.port} ${r.data.target}`;
       } else if (type === 'CAA' && r.data) {
         rdata = `${r.data.flags} ${r.data.tag} "${r.data.value}"`;
       } else if (type === 'TXT') {
-        // TXT 记录需要加引号
         rdata = `"${r.content}"`;
       } else {
         rdata = r.content;
       }
       
-      const comment = r.comment ? ` ; ${r.comment}` : '';
+      // 构建注释：备注 + 代理状态
+      const tags = [];
+      if (r.proxied !== undefined) {
+        tags.push(`cf-proxied:${r.proxied}`);
+      }
+      const commentParts = [];
+      if (r.comment) commentParts.push(r.comment);
+      if (tags.length) commentParts.push(`cf_tags=${tags.join(',')}`);
+      const comment = commentParts.length ? ` ; ${commentParts.join(' ')}` : '';
+      
       lines.push(`${name}\t${ttl}\tIN\t${type}\t${rdata}${comment}`);
     });
     
     content = lines.join('\n');
     mime    = 'text/plain;charset=utf-8;';
-    ext     = 'zone';
+    ext     = 'txt';
   } else {
     // CSV：固定列顺序
     const cols = ['type','name','content','ttl','priority','proxied','comment'];
