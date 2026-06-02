@@ -100,15 +100,21 @@ function corsHeaders(origin) {
 
 ### 2. 修改面板配置
 
-打开 `index.html`，找到以下常量并修改：
+打开 `cloudflade.html`，找到以下常量：
 
 ```javascript
-const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地址
+const CF = 'https://api.cloudflare.com/client/v4'; // 改为你的 Worker 地址
+```
+修改为
+
+```javascript
+// 改为 https://你的 Worker 地址/proxy
+const CF = 'https://cf-proxy.your-domain.com/proxy';
 ```
 
 ### 3. 部署面板
 
-将 `index.html` 部署到任意静态托管服务：
+将 `cloudflade.html` 部署到任意静态托管服务：
 
 | 平台               | 方式                    |
 | ---------------- | --------------------- |
