@@ -456,12 +456,48 @@ tbody tr:hover td{background:var(--surface-2);}
         <div class="page-subtitle" id="dns-subtitle"></div>
       </div>
       <div style="display:flex;gap:8px;">
-        <button class="btn btn-secondary" onclick="exportRecords('csv')">
-          <i class="fa-solid fa-file-csv"></i> 导出 CSV
-        </button>
-        <button class="btn btn-secondary" onclick="exportRecords('json')">
-          <i class="fa-solid fa-file-code"></i> 导出 JSON
-        </button>
+        <div style="position:relative;">
+          <button class="btn btn-secondary" id="export-btn" onclick="toggleExportMenu()">
+            <i class="fa-solid fa-download"></i> 导出
+            <i class="fa-solid fa-caret-down" style="margin-left:4px;"></i>
+          </button>
+          <div id="export-menu" class="hidden" style="
+            position:absolute;top:100%;left:0;margin-top:4px;
+            background:var(--surface);border:1px solid var(--border);
+            border-radius:var(--radius-sm);box-shadow:var(--shadow-md);
+            min-width:160px;z-index:10;
+          ">
+            <div style="padding:4px 0;">
+              <button onclick="exportRecords('bind');toggleExportMenu()" style="
+                width:100%;text-align:left;padding:8px 14px;border:none;
+                background:transparent;cursor:pointer;font-size:13px;
+                color:var(--text-primary);display:flex;align-items:center;gap:8px;
+              " onmouseover="this.style.background='var(--surface-2)'"
+                 onmouseout="this.style.background='transparent'">
+                <i class="fa-solid fa-file-lines" style="width:16px;"></i>
+                <span>BIND 格式</span>
+              </button>
+              <button onclick="exportRecords('csv');toggleExportMenu()" style="
+                width:100%;text-align:left;padding:8px 14px;border:none;
+                background:transparent;cursor:pointer;font-size:13px;
+                color:var(--text-primary);display:flex;align-items:center;gap:8px;
+              " onmouseover="this.style.background='var(--surface-2)'"
+                 onmouseout="this.style.background='transparent'">
+                <i class="fa-solid fa-file-csv" style="width:16px;"></i>
+                <span>CSV 格式</span>
+              </button>
+              <button onclick="exportRecords('json');toggleExportMenu()" style="
+                width:100%;text-align:left;padding:8px 14px;border:none;
+                background:transparent;cursor:pointer;font-size:13px;
+                color:var(--text-primary);display:flex;align-items:center;gap:8px;
+              " onmouseover="this.style.background='var(--surface-2)'"
+                 onmouseout="this.style.background='transparent'">
+                <i class="fa-solid fa-file-code" style="width:16px;"></i>
+                <span>JSON 格式</span>
+              </button>
+            </div>
+          </div>
+        </div>
         <button class="btn btn-primary" onclick="openAddRecord()">
           <i class="fa-solid fa-plus"></i> 添加记录
         </button>
@@ -1435,6 +1471,23 @@ document.addEventListener('keydown', e => {
 });
 
 // ═══════════════════════════════════════
+//  EXPORT MENU TOGGLE
+// ═══════════════════════════════════════
+function toggleExportMenu() {
+  const menu = document.getElementById('export-menu');
+  menu.classList.toggle('hidden');
+}
+
+// 点击外部关闭菜单
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('export-menu');
+  const btn = document.getElementById('export-btn');
+  if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
+// ═══════════════════════════════════════
 //  EXPORT RECORDS
 // ═══════════════════════════════════════
 function exportRecords(format) {
@@ -1450,6 +1503,43 @@ function exportRecords(format) {
     content = JSON.stringify(S.records, null, 2);
     mime    = 'application/json';
     ext     = 'json';
+  } else if (format === 'bind') {
+    // BIND 格式
+    const lines = [
+      `; DNS Zone File for ${zone}`,
+      `; Exported: ${new Date().toISOString()}`,
+      `; Total Records: ${S.records.length}`,
+      `;`,
+      `$ORIGIN ${zone}.`,
+      ``,
+    ];
+    
+    S.records.forEach(r => {
+      const name = r.name === zone ? '@' : r.name.replace(`.${zone}`, '');
+      const ttl  = r.ttl === 1 ? '' : r.ttl;
+      const type = r.type;
+      
+      let rdata = '';
+      if (type === 'MX') {
+        rdata = `${r.priority} ${r.content}`;
+      } else if (type === 'SRV' && r.data) {
+        rdata = `${r.data.priority} ${r.data.weight} ${r.data.port} ${r.data.target}`;
+      } else if (type === 'CAA' && r.data) {
+        rdata = `${r.data.flags} ${r.data.tag} "${r.data.value}"`;
+      } else if (type === 'TXT') {
+        // TXT 记录需要加引号
+        rdata = `"${r.content}"`;
+      } else {
+        rdata = r.content;
+      }
+      
+      const comment = r.comment ? ` ; ${r.comment}` : '';
+      lines.push(`${name}\t${ttl}\tIN\t${type}\t${rdata}${comment}`);
+    });
+    
+    content = lines.join('\n');
+    mime    = 'text/plain;charset=utf-8;';
+    ext     = 'zone';
   } else {
     // CSV：固定列顺序
     const cols = ['type','name','content','ttl','priority','proxied','comment'];
