@@ -2,9 +2,7 @@
 
 一个无后端、零依赖的 Cloudflare DNS 管理面板，单 HTML 文件即可部署。
 
-![License](https://img.shields.io/badge/license-WTFPL-brightgreen)
-![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)
-![Type](https://img.shields.io/badge/type-Single%20HTML%20File-blue)
+[![License](https://img.shields.io/badge/license-WTFPL-brightgreen)](https://img.shields.io/badge/license-WTFPL-brightgreen) [![Platform](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange)](https://img.shields.io/badge/platform-Cloudflare%20Workers-orange) [![Type](https://img.shields.io/badge/type-Single%20HTML%20File-blue)](https://img.shields.io/badge/type-Single%20HTML%20File-blue)
 
 ---
 
@@ -13,6 +11,8 @@
 - 🗂 **Zone 管理** — 列出账户下所有域名，一键切换
 - 📋 **DNS 记录管理** — 支持 A、AAAA、CNAME、MX、TXT、NS、SRV、CAA、PTR 等类型
 - ➕ **新增 / 编辑 / 删除** DNS 记录，动态表单随类型自动切换字段
+- 💬 **备注支持** — 为每条记录添加备注说明，便于管理识别
+- 📤 **导出记录** — 一键导出域名完整解析记录，支持 JSON 和 CSV 格式
 - 🔐 **双认证方式** — API Token（推荐）或 Global API Key + 邮箱
 - 📱 **响应式布局** — 桌面与移动端均可使用
 - 🚫 **零依赖** — 仅引用 Font Awesome CDN，无需 Node.js / npm / 构建工具
@@ -93,7 +93,7 @@ function corsHeaders(origin) {
 
 **部署步骤：**
 
-1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com) → Workers & Pages → Create
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → Workers & Pages → Create
 2. 粘贴上方代码（如需限制来源，取消注释 `ALLOWED_ORIGIN` 并填写面板域名）
 3. 部署后，在 Worker 设置中绑定 **Custom Domain**（不要用 Routes）
 4. 记下 Worker 地址，例如 `https://cf-proxy.your-domain.com`
@@ -110,12 +110,12 @@ const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地�
 
 将 `index.html` 部署到任意静态托管服务：
 
-| 平台 | 方式 |
-|------|------|
-| Cloudflare Pages | 直接上传单文件 |
-| GitHub Pages | 推送到仓库 |
-| Vercel | 拖拽部署 |
-| 本地 | 直接用浏览器打开（需调整 CORS 配置） |
+| 平台               | 方式                    |
+| ---------------- | --------------------- |
+| Cloudflare Pages | 直接上传单文件               |
+| GitHub Pages     | 推送到仓库                 |
+| Vercel           | 拖拽部署                  |
+| 本地               | 直接用浏览器打开（需调整 CORS 配置） |
 
 ---
 
@@ -124,13 +124,33 @@ const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地�
 打开面板后，在右上角设置中填写认证信息：
 
 **方式一：API Token（推荐）**
+
 - 前往 [API Tokens](https://dash.cloudflare.com/profile/api-tokens) 创建 Token
 - 权限：`Zone:DNS:Edit` + `Zone:Zone:Read`
 - 填入 Token 即可，无需邮箱
 
 **方式二：Global API Key**
+
 - 前往 [API Keys](https://dash.cloudflare.com/profile/api-tokens) 获取 Global API Key
 - 同时填写账户邮箱
+
+---
+
+## 📝 使用说明
+
+### 添加 / 编辑记录
+
+- 支持动态表单，根据记录类型自动切换必填字段
+- 所有记录类型均可添加**备注**，便于标注用途（如「生产环境」「测试 CDN」等）
+- 支持 Cloudflare 代理开关（橙云 / 灰云）
+- TTL 可选自动或自定义（60 ~ 86400 秒）
+
+### 导出记录
+
+点击「导出 CSV」或「导出 JSON」按钮，可将当前域名的所有 DNS 记录下载到本地：
+
+- **JSON 格式**：保留 API 原始数据结构，适合备份或迁移
+- **CSV 格式**：表格格式，包含类型、名称、内容、TTL、优先级、代理状态、备注等字段，适合用 Excel / Numbers 查看
 
 ---
 
@@ -145,7 +165,7 @@ const CF = 'https://cf-proxy.your-domain.com/proxy'; // 改为你的 Worker 地�
 
 ```
 .
-├── index.html   # 面板主体，全部代码
+├── cloudflade.html   # 面板主体，全部代码
 └── worker.js    # Cloudflare Worker 代理
 ```
 
