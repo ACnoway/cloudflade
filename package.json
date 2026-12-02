@@ -1,0 +1,8 @@
+{
+  "name": "cloudflade",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node deploy-pages.mjs --build"
+  }
+}

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
@@ -79,9 +80,9 @@ function buildDist() {
   console.log(`✓ 已生成同源构建产物: ${path.relative(ROOT_DIR, TARGET_HTML)}`);
 }
 
-function runNpx(args, { capture = false } = {}) {
+function runNpx(args, { capture = false, cwd = ROOT_DIR } = {}) {
   const res = spawnSync('npx', ['--yes', ...args], {
-    cwd: ROOT_DIR,
+    cwd,
     shell: process.platform === 'win32',
     stdio: capture ? 'pipe' : 'inherit',
     encoding: 'utf8',
@@ -96,7 +97,7 @@ function ensureWranglerAuth() {
   }
 
   console.log('→ 检查 Cloudflare 登录状态...');
-  const check = runNpx(['wrangler', 'whoami'], { capture: true });
+  const check = runNpx(['wrangler', 'whoami'], { capture: true, cwd: os.tmpdir() });
   const output = `${check.stdout || ''}\n${check.stderr || ''}`;
   if (check.status === 0 && !output.includes('not authenticated')) {
     console.log('✓ Cloudflare 账号已登录');
@@ -104,7 +105,7 @@ function ensureWranglerAuth() {
   }
 
   console.log('→ 尚未登录 Cloudflare，即将打开浏览器进行授权...');
-  const login = runNpx(['wrangler', 'login']);
+  const login = runNpx(['wrangler', 'login'], { cwd: os.tmpdir() });
   if (login.status !== 0) {
     throw new Error('Wrangler 登录失败，请重试或配置 CLOUDFLARE_API_TOKEN 环境变量');
   }
@@ -127,7 +128,7 @@ function ensurePagesProject(projectName, branch) {
   console.log(`→ 确认 Pages 项目 "${projectName}" 是否存在...`);
   const res = runNpx(
     ['wrangler', 'pages', 'project', 'create', projectName, '--production-branch', branch],
-    { capture: true }
+    { capture: true, cwd: os.tmpdir() }
   );
 
   if (res.status === 0) {
@@ -148,19 +149,30 @@ function ensurePagesProject(projectName, branch) {
 
 function deployPages(projectName, branch) {
   console.log(`→ 正在部署到 Cloudflare Pages (${projectName})...`);
-  const res = runNpx([
-    'wrangler',
-    'pages',
-    'deploy',
-    'dist',
-    '--project-name',
-    projectName,
-    '--branch',
-    branch,
-    '--commit-dirty=true',
-  ]);
-  if (res.status !== 0) {
-    throw new Error(`Pages 部署失败（退出码 ${res.status}）`);
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cloudflade-pages-'));
+  try {
+    fs.cpSync(DIST_DIR, path.join(stageDir, 'dist'), { recursive: true });
+    fs.cpSync(path.join(ROOT_DIR, 'functions'), path.join(stageDir, 'functions'), { recursive: true });
+
+    const res = runNpx(
+      [
+        'wrangler',
+        'pages',
+        'deploy',
+        'dist',
+        '--project-name',
+        projectName,
+        '--branch',
+        branch,
+        '--commit-dirty=true',
+      ],
+      { cwd: stageDir }
+    );
+    if (res.status !== 0) {
+      throw new Error(`Pages 部署失败（退出码 ${res.status}）`);
+    }
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
   }
 }
 

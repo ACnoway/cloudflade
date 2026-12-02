@@ -1,0 +1,9 @@
+name = "cloudflade"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[build]
+command = "node deploy-pages.mjs --build"
+
+[assets]
+directory = "./dist"

@@ -109,118 +109,23 @@ export async function onRequest(context) {
 
 ---
 
-### 2. Vercel Serverless Function
+### 2. Vercel Serverless Function（支持一键部署）
 
-1. 新建 `api/proxy/[...path].js`：
+仓库已内置 [vercel.json](./vercel.json) 与 [api/proxy.js](./api/proxy.js)，可直接点击按钮一键部署：
 
-```javascript
-const CF_API = 'https://api.cloudflare.com/client/v4';
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FACnoway%2Fcloudflade&project-name=cloudflade&repository-name=cloudflade)
 
-export default async function handler(req, res) {
-  if (req.method === 'OPTIONS') {
-    return res.status(204).end();
-  }
-
-  const rawPath = req.query.path;
-  const segments = Array.isArray(rawPath) ? rawPath : (rawPath ? [rawPath] : []);
-  const cfPath = segments.length ? '/' + segments.join('/') : '/';
-
-  const query = new URLSearchParams();
-  for (const [k, v] of Object.entries(req.query)) {
-    if (k === 'path') continue;
-    if (Array.isArray(v)) v.forEach(item => query.append(k, item));
-    else if (v !== undefined) query.append(k, String(v));
-  }
-  const qs = query.toString();
-  const cfUrl = CF_API + cfPath + (qs ? `?${qs}` : '');
-
-  const headers = {};
-  for (const key of ['content-type', 'authorization', 'x-auth-email', 'x-auth-key']) {
-    if (req.headers[key]) headers[key] = req.headers[key];
-  }
-
-  const hasBody = !['GET', 'HEAD'].includes(req.method);
-  const body = hasBody && req.body !== undefined
-    ? (typeof req.body === 'string' ? req.body : JSON.stringify(req.body))
-    : undefined;
-
-  const resp = await fetch(cfUrl, { method: req.method, headers, body });
-  const text = await resp.text();
-
-  res.status(resp.status);
-  res.setHeader('content-type', resp.headers.get('content-type') || 'application/json');
-  return res.send(text);
-}
-```
-
-2. 在项目根目录新建 `vercel.json`，将 `/proxy/*` 路由到函数，并把首页指向 `cloudflade.html`：
-
-```json
-{
-  "rewrites": [
-    { "source": "/", "destination": "/cloudflade.html" },
-    { "source": "/proxy/:path*", "destination": "/api/proxy/:path*" }
-  ]
-}
-```
-
-3. 将 `cloudflade.html` 中的 `CF` 修改为 `'/proxy'` 后部署到 Vercel。
+部署时 Vercel 会自动执行 `node deploy-pages.mjs --build` 生成 `dist/index.html`（已替换为 `CF = '/proxy'`），并通过 `vercel.json` 将 `/proxy/*` 转发到 `api/proxy.js`。
 
 ---
 
-### 3. Netlify Functions
+### 3. Netlify Functions（支持一键部署）
 
-1. 新建 `netlify/functions/proxy.js`：
+仓库已内置 [netlify.toml](./netlify.toml) 与 [netlify/functions/proxy.js](./netlify/functions/proxy.js)，可直接点击按钮一键部署：
 
-```javascript
-const CF_API = 'https://api.cloudflare.com/client/v4';
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/ACnoway/cloudflade)
 
-export default async (request) => {
-  const url = new URL(request.url);
-
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204 });
-  }
-
-  const cfPath = url.pathname.replace(/^\/proxy/, '') || '/';
-  const cfUrl = CF_API + cfPath + url.search;
-
-  const headers = new Headers();
-  for (const key of ['content-type', 'authorization', 'x-auth-email', 'x-auth-key']) {
-    const val = request.headers.get(key);
-    if (val) headers.set(key, val);
-  }
-
-  const resp = await fetch(cfUrl, {
-    method: request.method,
-    headers,
-    body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
-  });
-
-  return new Response(resp.body, {
-    status: resp.status,
-    headers: {
-      'content-type': resp.headers.get('content-type') || 'application/json',
-    },
-  });
-};
-```
-
-2. 在项目根目录新建 `netlify.toml`：
-
-```toml
-[[redirects]]
-  from = "/"
-  to = "/cloudflade.html"
-  status = 200
-
-[[redirects]]
-  from = "/proxy/*"
-  to = "/.netlify/functions/proxy"
-  status = 200
-```
-
-3. 将 `cloudflade.html` 中的 `CF` 修改为 `'/proxy'` 后部署到 Netlify。
+部署时 Netlify 会自动执行 `node deploy-pages.mjs --build` 生成 `dist/index.html`，并通过 Netlify Functions v2 的 `config.path = '/proxy/*'` 接管同源代理请求。
 
 ---
 

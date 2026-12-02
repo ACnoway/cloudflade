@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "node deploy-pages.mjs --build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/proxy/:path*", "destination": "/api/proxy?__cf_path=:path*" },
+    { "source": "/proxy", "destination": "/api/proxy?__cf_path=" }
+  ]
+}

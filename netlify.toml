@@ -1,0 +1,4 @@
+[build]
+  command = "node deploy-pages.mjs --build"
+  publish = "dist"
+  functions = "netlify/functions"

@@ -21,32 +21,36 @@
 
 ## 🚀 快速开始
 
-### 方式一：Cloudflare Pages 一键部署（推荐，免手动建 Worker）
+### 方式一：一键部署到 Serverless 平台（推荐，免手动配代理）
 
-仓库已内置 [functions/proxy/[[path]].js](./functions/proxy/[[path]].js) 与一键部署脚本，可将前端页面与 `/proxy` 代理部署在同一域名下，无需单独建 Worker：
+点击下方任意平台按钮，自动克隆仓库并完成构建与同源 `/proxy` 接口部署（无需手动修改 `cloudflade.html`）：
 
-- **本地一键脚本部署（需 Node.js 18+）：**
-  ```bash
-  # macOS / Linux / Git Bash
-  ./deploy-pages.sh
+| 平台 | 一键部署 | 说明 |
+| ---- | -------- | ---- |
+| **Cloudflare** | [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ACnoway/cloudflade) | 基于 `wrangler.toml` 部署 Workers 静态资产 + `worker.js` 同源代理 |
+| **Vercel** | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FACnoway%2Fcloudflade&project-name=cloudflade&repository-name=cloudflade) | 基于 `vercel.json` + [api/proxy.js](./api/proxy.js) 同源代理 |
+| **Netlify** | [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/ACnoway/cloudflade) | 基于 `netlify.toml` + [netlify/functions/proxy.js](./netlify/functions/proxy.js) 同源代理 |
 
-  # Windows PowerShell
-  powershell -ExecutionPolicy Bypass -File .\deploy-pages.ps1
+### 方式二：Cloudflare Pages 本地一键脚本
 
-  # 或直接运行跨平台入口（支持 --name 项目名 / --yes 跳过确认）
-  node deploy-pages.mjs
-  ```
-  脚本会自动生成同源版 `dist/index.html`（不改动仓库内 `cloudflade.html`）、引导登录 Cloudflare、自动创建 Pages 项目并完成部署。
+仓库也内置了 [functions/proxy/[[path]].js](./functions/proxy/[[path]].js) 与本地一键部署脚本（需 Node.js 18+）：
 
-- **GitHub 关联 Cloudflare Pages 自动部署（零命令行）：**
-  1. 在 Cloudflare 控制台进入 **Workers & Pages → Create → Pages → Connect to Git** 并选择本仓库
-  2. **Build command** 填写：`node deploy-pages.mjs --build`
-  3. **Build output directory** 填写：`dist`
-  4. 点击部署，Cloudflare Pages 会自动构建并启用同源 `/proxy` 接口
+```bash
+# macOS / Linux / Git Bash
+./deploy-pages.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\deploy-pages.ps1
+
+# 或直接运行跨平台入口（支持 --name 项目名 / --yes 跳过确认）
+node deploy-pages.mjs
+```
+
+脚本会自动生成同源版 `dist/index.html`（不改动仓库内 `cloudflade.html`）、引导登录 Cloudflare、自动创建 Pages 项目并完成部署。
 
 ---
 
-### 方式二：手动部署 Worker 代理 + 静态页面
+### 方式三：手动部署 Worker 代理 + 静态页面
 
 #### 1. 部署 Worker 代理（解决 CORS）
 
@@ -209,13 +213,19 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 
 ```
 .
-├── cloudflade.html              # 面板主体，全部代码
-├── worker.js                    # Cloudflare Worker 代理
-├── functions/proxy/[[path]].js  # Cloudflare Pages 同源代理 Function
-├── deploy-pages.mjs             # Pages 一键构建/部署主脚本
-├── deploy-pages.sh              # Linux / macOS 一键部署入口
-├── deploy-pages.ps1             # Windows PowerShell 一键部署入口
-└── PROXY_GUIDE.md               # Serverless 与反向代理部署方案
+├── cloudflade.html               # 面板主体，全部代码
+├── worker.js                     # Cloudflare Worker 代理（兼 Workers 静态资产入口）
+├── wrangler.toml                 # Cloudflare 一键部署配置
+├── package.json                  # 构建脚本入口（npm run build）
+├── functions/proxy/[[path]].js   # Cloudflare Pages 同源代理 Function
+├── deploy-pages.mjs              # 通用构建 & Pages 一键部署主脚本
+├── deploy-pages.sh               # Linux / macOS 一键部署入口
+├── deploy-pages.ps1              # Windows PowerShell 一键部署入口
+├── vercel.json                   # Vercel 一键部署配置
+├── api/proxy.js                  # Vercel Serverless Function 代理
+├── netlify.toml                  # Netlify 一键部署配置
+├── netlify/functions/proxy.js    # Netlify Functions v2 代理
+└── PROXY_GUIDE.md                # Serverless 与反向代理部署方案
 ```
 
 ---
