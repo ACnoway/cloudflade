@@ -25,6 +25,8 @@
 
 由于 `api.cloudflare.com` 不允许第三方域名跨域请求，需要先部署一个 Cloudflare Worker 作为代理。
 
+> **其他替代方案：** 如果不想单独部署 Worker，也可使用 **Serverless 同源代理**（Cloudflare Pages Functions / Vercel / Netlify）或 **反向代理**（Nginx / Caddy / 本地 Node.js 代理），详见 [PROXY_GUIDE.md](./PROXY_GUIDE.md)。
+
 **Worker 代码：**
 
 ```javascript
@@ -126,10 +128,10 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 
 | 平台               | 方式                    |
 | ---------------- | --------------------- |
-| Cloudflare Pages | 直接上传单文件               |
+| Cloudflare Pages | 直接上传单文件（可配合 Pages Functions 同源代理，见 [PROXY_GUIDE.md](./PROXY_GUIDE.md)） |
 | GitHub Pages     | 推送到仓库                 |
-| Vercel           | 拖拽部署                  |
-| 本地               | 直接用浏览器打开（需调整 CORS 配置） |
+| Vercel           | 拖拽部署（可配合 Serverless Function 同源代理，见 [PROXY_GUIDE.md](./PROXY_GUIDE.md)） |
+| 本地               | 配合本地代理服务访问（见 [PROXY_GUIDE.md](./PROXY_GUIDE.md)） |
 
 ---
 
@@ -181,7 +183,8 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 ```
 .
 ├── cloudflade.html   # 面板主体，全部代码
-└── worker.js    # Cloudflare Worker 代理
+├── worker.js         # Cloudflare Worker 代理
+└── PROXY_GUIDE.md    # Serverless 与反向代理部署方案
 ```
 
 ---
