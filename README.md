@@ -12,10 +12,10 @@
 - 📋 **DNS 记录管理** — 支持 A、AAAA、CNAME、MX、TXT、NS、SRV、CAA、PTR 等类型
 - ➕ **新增 / 编辑 / 删除** DNS 记录，动态表单随类型自动切换字段
 - 💬 **备注支持** — 为每条记录添加备注说明，便于管理识别
-- 📤 **导出记录** — 一键导出域名完整解析记录，支持 JSON 和 CSV 格式
+- 📤 **导出记录** — 一键导出域名完整解析记录，支持 BIND、CSV 和 JSON 格式
 - 🔐 **双认证方式** — API Token（推荐）或 Global API Key + 邮箱
 - 📱 **响应式布局** — 桌面与移动端均可使用
-- 🚫 **零依赖** — 仅引用 Font Awesome CDN，无需 Node.js / npm / 构建工具
+- 🚫 **彻底零依赖** — 内联 SVG 图标，无任何外部 CDN 依赖，无需 Node.js / npm / 构建工具
 
 ---
 
@@ -37,23 +37,29 @@ const ALLOWED_ORIGIN = undefined;
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin') || '*';
-    const allowedOrigin = ALLOWED_ORIGIN || origin;
+    const reqOrigin = request.headers.get('Origin');
+
+    // 配置了 ALLOWED_ORIGIN 时，直接拦截不匹配的跨站来源
+    if (ALLOWED_ORIGIN && reqOrigin && reqOrigin !== ALLOWED_ORIGIN) {
+      return new Response('Forbidden', { status: 403 });
+    }
+
+    const allowOrigin = ALLOWED_ORIGIN || reqOrigin || '*';
 
     // 处理 OPTIONS 预检请求
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders(allowedOrigin),
+        headers: corsHeaders(allowOrigin),
       });
     }
 
-    // 仅处理 /proxy/* 路径
-    if (!url.pathname.startsWith('/proxy')) {
+    // 仅处理 /proxy 与 /proxy/* 路径
+    if (url.pathname !== '/proxy' && !url.pathname.startsWith('/proxy/')) {
       return new Response('Not Found', { status: 404 });
     }
 
-    const cfPath = url.pathname.replace(/^\/proxy/, '') || '/';
+    const cfPath = url.pathname.slice('/proxy'.length) || '/';
     const cfUrl = CF_API + cfPath + url.search;
 
     // 转发必要的请求头
@@ -69,23 +75,25 @@ export default {
       body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
     });
 
-    const body = await resp.text();
-    return new Response(body, {
+    return new Response(resp.body, {
       status: resp.status,
       headers: {
         'content-type': resp.headers.get('content-type') || 'application/json',
-        ...corsHeaders(allowedOrigin),
+        ...corsHeaders(allowOrigin),
       },
     });
   },
 };
 
 function corsHeaders(origin) {
-  return {
+  const headers = {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Auth-Email, X-Auth-Key',
+    'Access-Control-Max-Age': '86400',
   };
+  if (origin !== '*') headers['Vary'] = 'Origin';
+  return headers;
 }
 ```
 
@@ -148,7 +156,7 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 
 - 支持动态表单，根据记录类型自动切换必填字段
 - 所有记录类型均可添加**备注**，便于标注用途（如「生产环境」「测试 CDN」等）
-- 支持 Cloudflare 代理开关（橙云 / 灰云）
+- 支持 Cloudflare 代理开关（橙云 / 灰云），并可在记录列表中直接点击切换代理状态
 - TTL 可选自动或自定义（60 ~ 86400 秒）
 
 ### 导出记录

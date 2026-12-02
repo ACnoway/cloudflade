@@ -7,23 +7,29 @@ const ALLOWED_ORIGIN = undefined;
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const origin = request.headers.get('Origin') || '*';
-    const allowedOrigin = ALLOWED_ORIGIN || origin;
+    const reqOrigin = request.headers.get('Origin');
+
+    // 配置了 ALLOWED_ORIGIN 时，直接拦截不匹配的跨站来源
+    if (ALLOWED_ORIGIN && reqOrigin && reqOrigin !== ALLOWED_ORIGIN) {
+      return new Response('Forbidden', { status: 403 });
+    }
+
+    const allowOrigin = ALLOWED_ORIGIN || reqOrigin || '*';
 
     // 处理 OPTIONS 预检请求
     if (request.method === 'OPTIONS') {
       return new Response(null, {
         status: 204,
-        headers: corsHeaders(allowedOrigin),
+        headers: corsHeaders(allowOrigin),
       });
     }
 
-    // 仅处理 /proxy/* 路径
-    if (!url.pathname.startsWith('/proxy')) {
+    // 仅处理 /proxy 与 /proxy/* 路径
+    if (url.pathname !== '/proxy' && !url.pathname.startsWith('/proxy/')) {
       return new Response('Not Found', { status: 404 });
     }
 
-    const cfPath = url.pathname.replace(/^\/proxy/, '') || '/';
+    const cfPath = url.pathname.slice('/proxy'.length) || '/';
     const cfUrl = CF_API + cfPath + url.search;
 
     // 转发必要的请求头
@@ -39,21 +45,23 @@ export default {
       body: ['GET', 'HEAD'].includes(request.method) ? undefined : request.body,
     });
 
-    const body = await resp.text();
-    return new Response(body, {
+    return new Response(resp.body, {
       status: resp.status,
       headers: {
         'content-type': resp.headers.get('content-type') || 'application/json',
-        ...corsHeaders(allowedOrigin),
+        ...corsHeaders(allowOrigin),
       },
     });
   },
 };
 
 function corsHeaders(origin) {
-  return {
+  const headers = {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Auth-Email, X-Auth-Key',
+    'Access-Control-Max-Age': '86400',
   };
+  if (origin !== '*') headers['Vary'] = 'Origin';
+  return headers;
 }
