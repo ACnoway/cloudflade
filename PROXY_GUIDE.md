@@ -39,9 +39,35 @@ const CF = 'https://api.cloudflare.com/client/v4';
 
 ### 1. Cloudflare Pages Functions
 
-适合直接将本仓库部署到 Cloudflare Pages 的场景，零额外配置即可实现同源代理。
+适合直接将本仓库部署到 Cloudflare Pages 的场景，仓库已内置 [functions/proxy/[[path]].js](./functions/proxy/[[path]].js) 与一键脚本，可零配置实现同源代理。
 
-1. 在项目根目录新建 `functions/proxy/[[path]].js`：
+> **注意**：Cloudflare 控制台网页里的「Direct Upload（拖拽上传文件夹）」仅支持纯静态文件，**不会执行 `functions/` 目录**。请使用下方的一键脚本或 GitHub 关联部署。
+
+#### 方式 A：使用内置一键部署脚本（本地运行，需 Node.js 18+）
+
+```bash
+# macOS / Linux / Git Bash
+./deploy-pages.sh
+
+# Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\deploy-pages.ps1
+
+# 或直接调用（支持 --name <项目名>、--branch <分支>、--yes）
+node deploy-pages.mjs
+```
+
+脚本会自动将 `cloudflade.html` 中的 `CF` 替换为 `'/proxy'` 并输出到临时 `dist/index.html`，自动登录 Wrangler、创建 Pages 项目并连同 `functions/proxy/[[path]].js` 一并部署。
+
+#### 方式 B：关联 GitHub 仓库自动部署（零命令行）
+
+1. 在 Cloudflare 控制台选择 **Workers & Pages → Create → Pages → Connect to Git**，关联你的仓库。
+2. 构建配置如下：
+   - **Build command**：`node deploy-pages.mjs --build`
+   - **Build output directory**：`dist`
+3. 保存并部署即可（内置脚本会在构建阶段生成 `dist/index.html`，无需手动修改 `cloudflade.html`）。
+
+<details>
+<summary>附：内置 functions/proxy/[[path]].js 代码</summary>
 
 ```javascript
 const CF_API = 'https://api.cloudflare.com/client/v4';
@@ -79,8 +105,7 @@ export async function onRequest(context) {
 }
 ```
 
-2. 将 `cloudflade.html` 中的 `CF` 修改为 `'/proxy'`（如果希望根路径直接访问，可复制一份为 `index.html`）。
-3. 推送仓库并部署到 Cloudflare Pages。
+</details>
 
 ---
 

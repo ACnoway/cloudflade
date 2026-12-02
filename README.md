@@ -21,7 +21,34 @@
 
 ## 🚀 快速开始
 
-### 1. 部署 Worker 代理（解决 CORS）
+### 方式一：Cloudflare Pages 一键部署（推荐，免手动建 Worker）
+
+仓库已内置 [functions/proxy/[[path]].js](./functions/proxy/[[path]].js) 与一键部署脚本，可将前端页面与 `/proxy` 代理部署在同一域名下，无需单独建 Worker：
+
+- **本地一键脚本部署（需 Node.js 18+）：**
+  ```bash
+  # macOS / Linux / Git Bash
+  ./deploy-pages.sh
+
+  # Windows PowerShell
+  powershell -ExecutionPolicy Bypass -File .\deploy-pages.ps1
+
+  # 或直接运行跨平台入口（支持 --name 项目名 / --yes 跳过确认）
+  node deploy-pages.mjs
+  ```
+  脚本会自动生成同源版 `dist/index.html`（不改动仓库内 `cloudflade.html`）、引导登录 Cloudflare、自动创建 Pages 项目并完成部署。
+
+- **GitHub 关联 Cloudflare Pages 自动部署（零命令行）：**
+  1. 在 Cloudflare 控制台进入 **Workers & Pages → Create → Pages → Connect to Git** 并选择本仓库
+  2. **Build command** 填写：`node deploy-pages.mjs --build`
+  3. **Build output directory** 填写：`dist`
+  4. 点击部署，Cloudflare Pages 会自动构建并启用同源 `/proxy` 接口
+
+---
+
+### 方式二：手动部署 Worker 代理 + 静态页面
+
+#### 1. 部署 Worker 代理（解决 CORS）
 
 由于 `api.cloudflare.com` 不允许第三方域名跨域请求，需要先部署一个 Cloudflare Worker 作为代理。
 
@@ -108,7 +135,7 @@ function corsHeaders(origin) {
 3. 部署后，在 Worker 设置中绑定 **Custom Domain**（不要用 Routes）
 4. 记下 Worker 地址，例如 `https://cf-proxy.your-domain.com`
 
-### 2. 修改面板配置
+#### 2. 修改面板配置
 
 打开 `cloudflade.html`，找到以下常量：
 
@@ -122,7 +149,7 @@ const CF = 'https://api.cloudflare.com/client/v4'; // 改为你的 Worker 地址
 const CF = 'https://cf-proxy.your-domain.com/proxy';
 ```
 
-### 3. 部署面板
+#### 3. 部署面板
 
 将 `cloudflade.html` 部署到任意静态托管服务：
 
@@ -182,9 +209,13 @@ const CF = 'https://cf-proxy.your-domain.com/proxy';
 
 ```
 .
-├── cloudflade.html   # 面板主体，全部代码
-├── worker.js         # Cloudflare Worker 代理
-└── PROXY_GUIDE.md    # Serverless 与反向代理部署方案
+├── cloudflade.html              # 面板主体，全部代码
+├── worker.js                    # Cloudflare Worker 代理
+├── functions/proxy/[[path]].js  # Cloudflare Pages 同源代理 Function
+├── deploy-pages.mjs             # Pages 一键构建/部署主脚本
+├── deploy-pages.sh              # Linux / macOS 一键部署入口
+├── deploy-pages.ps1             # Windows PowerShell 一键部署入口
+└── PROXY_GUIDE.md               # Serverless 与反向代理部署方案
 ```
 
 ---
